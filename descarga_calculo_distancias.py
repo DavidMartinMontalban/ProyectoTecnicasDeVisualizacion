@@ -10,7 +10,7 @@ RAIZ = Path(__file__).resolve().parent
 RUTA_GRAFO = RAIZ / "data" / "external" / "nyc_drive.graphml"
 
 # Caja (oeste, sur, este, norte): los 5 distritos de NYC + Newark
-BBOX_NYC = (-74.30, 40.48, -73.65, 40.95)
+BBOX_NYC = (-74.20, 40.55, -73.70, 40.975)
 
 
 def cargar_grafo(ruta_grafo=RUTA_GRAFO, bbox=BBOX_NYC):
