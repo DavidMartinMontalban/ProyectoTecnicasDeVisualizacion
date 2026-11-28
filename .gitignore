@@ -19,3 +19,6 @@ Thumbs.db
 
 # Datos: no se suben al repositorio (cada uno los tiene en local)
 data/
+
+# Cache: los datos del grafo de Nueva York
+cache/
