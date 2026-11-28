@@ -17,5 +17,6 @@ Thumbs.db
 # Zip de entrega (se genera al final, no se versiona)
 *.zip
 
-# Datos: no se suben al repositorio (cada uno los tiene en local)
-data/
+# Carpeta data: se sube vacía, sin el CSV
+data/*
+!data/.gitkeep
