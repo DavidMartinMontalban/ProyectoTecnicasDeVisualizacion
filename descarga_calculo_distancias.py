@@ -1,6 +1,7 @@
 """Descarga de la red viaria de Nueva York y cálculo de distancias por carretera."""
 
 import time
+import warnings
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from scipy.spatial import cKDTree
 RAIZ = Path(__file__).resolve().parent
 RUTA_GRAFO = RAIZ / "data" / "external" / "nyc_drive.graphml"
 RUTA_DISTANCIAS = RAIZ / "data" / "external" / "distancias_carretera.csv"
+RUTA_FLUJO = RAIZ / "data" / "external" / "viajes_por_tramo.csv"
 
 # Caja (oeste, sur, este, norte): la misma que se usa en la limpieza
 BBOX_NYC = (-74.20, 40.55, -73.70, 40.975)
@@ -236,3 +238,90 @@ def calcular_distancias_carretera(G, df, n_procesos=6, origenes_por_bloque=200,
     print(f"Viajes con algún extremo a más de 250 m de la red: "
           f"{((df['dist_nodo_origen_m'] > 250) | (df['dist_nodo_destino_m'] > 250)).sum()}")
     return df
+
+
+# ---------------------------------------------------------------------------
+# 4. Flujo: cuántos viajes pasan por cada tramo de calle
+# ---------------------------------------------------------------------------
+
+def _contar_bloque(bloque):
+    """Suma, para un bloque de pares (origen, destino, nº de viajes), cuántos viajes
+    pasan por cada tramo siguiendo la ruta más corta."""
+    o, d, n = bloque
+    conteo = np.zeros(_g_proceso.ecount())
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")   # igraph avisa de los destinos sin ruta posible
+        for origen in np.unique(o):
+            del_origen = o == origen
+            caminos = _g_proceso.get_shortest_paths(int(origen), to=d[del_origen].tolist(),
+                                                    weights="length", output="epath")
+            for camino, viajes in zip(caminos, n[del_origen]):
+                if camino:
+                    conteo[camino] += viajes
+    return conteo
+
+
+def contar_viajes_por_tramo(G, df, n_procesos=6, origenes_por_bloque=200,
+                            ruta_cache=RUTA_FLUJO, recalcular=False):
+    """Devuelve un DataFrame con cada tramo de la red (u, v) y cuántos viajes pasan
+    por él, suponiendo que cada viaje sigue la ruta más corta entre sus nodos.
+
+    El resultado se guarda en ruta_cache y la siguiente vez se carga de disco.
+    Si cambia la limpieza (el df) o el grafo, llamar con recalcular=True.
+    """
+    ruta_cache = Path(ruta_cache)
+    if ruta_cache.exists() and not recalcular:
+        conteo = pd.read_csv(ruta_cache)
+        print(f"Conteo cargado desde disco: {int(conteo['n_viajes'].sum())} pasos por tramos")
+        return conteo
+
+    if "nodo_origen" not in df.columns:
+        df = asignar_nodos(G, df)
+
+    # Pares únicos con el número de viajes de cada uno
+    pares = df.groupby(["nodo_origen", "nodo_destino"]).size().reset_index(name="n_viajes")
+    ids = np.array(list(G.nodes))
+    g, posicion = _grafo_a_igraph(G)
+    o = pares["nodo_origen"].map(posicion).to_numpy()
+    d = pares["nodo_destino"].map(posicion).to_numpy()
+    n = pares["n_viajes"].to_numpy()
+
+    # Bloques de pares agrupados por origen
+    orden = np.argsort(o, kind="stable")
+    o, d, n = o[orden], d[orden], n[orden]
+    origenes_unicos = np.unique(o)
+    cortes = np.searchsorted(o, origenes_unicos[::origenes_por_bloque][1:])
+    bloques = list(zip(np.split(o, cortes), np.split(d, cortes), np.split(n, cortes)))
+    print(f"Viajes: {len(df)} | Pares únicos: {len(pares)} | "
+          f"{len(origenes_unicos)} orígenes distintos en {len(bloques)} bloques ({n_procesos} procesos)")
+
+    inicio = time.time()
+    total = np.zeros(g.ecount())
+    aviso_cada = max(1, len(bloques) // 10)
+    if n_procesos <= 1:
+        _iniciar_proceso(g)
+        iterador = map(_contar_bloque, bloques)
+        pool = None
+    else:
+        pool = ProcessPoolExecutor(max_workers=n_procesos,
+                                   initializer=_iniciar_proceso, initargs=(g,))
+        iterador = pool.map(_contar_bloque, bloques)
+    try:
+        for i, r in enumerate(iterador, start=1):
+            total += r
+            if i % aviso_cada == 0 or i == len(bloques):
+                t = time.time() - inicio
+                print(f"  {i}/{len(bloques)} bloques | {t:.0f} s | "
+                      f"quedan ~{t / i * (len(bloques) - i):.0f} s")
+    finally:
+        if pool is not None:
+            pool.shutdown()
+
+    aristas = np.array(g.get_edgelist())
+    conteo = pd.DataFrame({"u": ids[aristas[:, 0]], "v": ids[aristas[:, 1]],
+                           "n_viajes": total.astype(int)})
+    ruta_cache.parent.mkdir(parents=True, exist_ok=True)
+    conteo.to_csv(ruta_cache, index=False)
+    print(f"Conteo terminado en {time.time() - inicio:.0f} s | "
+          f"tramos con algún viaje: {(conteo['n_viajes'] > 0).sum()} de {len(conteo)}")
+    return conteo
