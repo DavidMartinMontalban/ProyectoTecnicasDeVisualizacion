@@ -16,3 +16,6 @@ Thumbs.db
 
 # Zip de entrega (se genera al final, no se versiona)
 *.zip
+
+# Datos: no se suben al repositorio (cada uno los tiene en local)
+data/
