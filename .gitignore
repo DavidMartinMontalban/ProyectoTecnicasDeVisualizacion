@@ -1,0 +1,18 @@
+# Jupyter y Python
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Archivos temporales de Office (se crean mientras el documento está abierto)
+~$*.docx
+~$*.pptx
+
+# Zip de entrega (se genera al final, no se versiona)
+*.zip
