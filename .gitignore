@@ -17,14 +17,9 @@ Thumbs.db
 # Zip de entrega (se genera al final, no se versiona)
 *.zip
 
-<<<<<<< HEAD
-# Carpeta data: se sube vacía, sin el CSV
+# Datos: no se suben (cada uno los tiene en local); solo se sube la carpeta vacía
 data/*
 !data/.gitkeep
-=======
-# Datos: no se suben al repositorio (cada uno los tiene en local)
-data/
 
-# Cache: los datos del grafo de Nueva York
+# Caché de osmnx con las respuestas de OpenStreetMap
 cache/
->>>>>>> ricardo
