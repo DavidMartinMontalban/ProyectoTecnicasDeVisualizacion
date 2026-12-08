@@ -1,5 +1,11 @@
-pandas==2.2.3
-numpy==2.1.3
-matplotlib==3.9.2
+# Probado con Python 3.14.3
+pandas==3.0.6
+numpy==2.5.3
+matplotlib==3.11.2
 seaborn==0.13.2
-jupyter==1.1.1
+osmnx==2.2.0
+igraph==1.0.0
+scipy==1.18.1
+shapely==2.2.0
+geopandas==1.2.0
+jupyter
